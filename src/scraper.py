@@ -5,9 +5,11 @@ import argparse
 import requests
 from bs4 import BeautifulSoup
 from pathlib import Path
+from utils.logger import get_logger
 
 HEADERS = {"User-Agent": "LoreBot/1.0 (educational RAG project)"}
- 
+logger = get_logger(__name__)
+
 def fetch_wiki_page(wiki: str, title: str) -> str:
     url = f'https://{wiki}.fandom.com/api.php'
     params = {
@@ -18,7 +20,7 @@ def fetch_wiki_page(wiki: str, title: str) -> str:
         'rvprop': 'content',
         'rvslot': 'main',
         'format': 'json',
-        'rvlimit': 2,
+        'rvlimit': 1,
         'formatversion': '2',
     }
 
@@ -31,15 +33,12 @@ def fetch_wiki_page(wiki: str, title: str) -> str:
         raise ValueError(f'Page {title} not found on {wiki}.fandom.com')
     
     raw = pages[0]['revisions'][0]['content']
-    # return clean_wikitext(raw)
-    return raw
-
-
-print(fetch_wiki_page(wiki='myheroacademia', title='All Might'))
+    return clean_wikitext(raw)
 
 def clean_wikitext(raw: str) -> str:
     # Remove templates {{...}}
-    text = re.sub(r"\{\{[^}]*\}\}", "", raw, flags=re.DOTALL)
+    while re.search(r"\{\{[^{}]*\}\}", text):
+        text = re.sub(r"\{\{[^{}]*\}\}", "", text)
     # Remove [[File:...]] and [[Image:...]]
     text = re.sub(r"\[\[(File|Image):[^\]]*\]\]", "", text, flags=re.IGNORECASE)
     # Unwrap [[link|display]] → display
@@ -59,9 +58,53 @@ def clean_wikitext(raw: str) -> str:
     text = re.sub(r"[ \t]+", " ", text)
     return text.strip()
 
+def chunk_text(text: str, title: str, wiki: str, chunk_size: int = 500, overlap: int = 50) -> list[dict]:
+    words = text.split()
+    chunks = []
+    start = 0
 
-def chunk_text():
-    return
+    while start < len(words):
+        end = start + chunk_size
+        chunk_words = words[start:end]
+        chunk_text = ' '.join(chunk_words)
 
-def scrape_and_save():
-    return
+        chunks.append({
+            'id': f'{wiki}_{title}_{len(chunks)}'.replace(' ', '_'),
+            'text': chunk_text,
+            'source_title': title,
+            'source_url': f'https://{wiki}.fandom.com/wiki/{title.replace(" ", "_")}',
+            'wiki': wiki,
+        })
+
+        start += chunk_size - overlap
+    return chunks
+
+def scrape_and_save(wiki: str, pages: list[str], output_dir: str = 'data/chunks'):
+    Path(output_dir).mkdir(parents=True, exist_ok=True)
+    all_chunks = []
+
+    for title in pages:
+        try:
+            logger.info(f'Fetching {title}...')
+            text = fetch_wiki_page(wiki, title)
+            chunks = chunk_text(text, title, wiki)
+            all_chunks.extend(chunks)
+            logger.info(f'  -> {len(chunks)} chunks')
+        except Exception as e:
+            logger.error(f'Failed: {e}')
+
+    output_path = Path(output_dir) / f'{wiki}_chunks.json'
+
+    with open(output_path, 'w', encoding='utf-8') as f:
+        json.dump(all_chunks, f, indent=2, ensure_ascii=False)
+    return 
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Scrape Fandom wiki pages for RAG")
+    parser.add_argument("--wiki", required=True, help="Wiki subdomain e.g. 'onepiece', 'naruto'")
+    parser.add_argument("--pages", nargs="+", required=True, help="Page titles to scrape")
+    parser.add_argument("--output", default="data/chunks", help="Output directory")
+    args = parser.parse_args()
+ 
+    logger.info(f"🔍 Scraping {args.wiki}.fandom.com...")
+    scrape_and_save(args.wiki, args.pages, args.output)

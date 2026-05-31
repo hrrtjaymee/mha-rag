@@ -1,7 +1,7 @@
 import logging
 from datetime import datetime
 
-def get_loggerr(name: str) -> logging.Logger:
+def get_logger(name: str) -> logging.Logger:
     logger = logging.getLogger(name)
     logger.setLevel(logging.DEBUG)
 
