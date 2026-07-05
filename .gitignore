@@ -7,6 +7,11 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+#data
+data/chroma_db
+data/chunks
+
+
 # C extensions
 *.so
 
