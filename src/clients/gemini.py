@@ -22,11 +22,10 @@ def get_interaction(client: genai.Client, input: str) -> dict:
         interaction = client.interactions.create(
             model=GEMINI_MODEL,
             input=input,
-            system_instruction=SYSTEM_PROMPT
+            system_instruction=SYSTEM_PROMPT,
+            max_output_tokens=1024
         )
         logger.info('Processed prompt with Gemini model: ', GEMINI_MODEL)
     except:
         raise RuntimeError(f'Failed to process prompt')
     return interaction.output_text
-
-get_gemini_client()

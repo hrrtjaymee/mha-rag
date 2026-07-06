@@ -6,6 +6,7 @@ import requests
 from bs4 import BeautifulSoup
 from pathlib import Path
 from utils.logger import get_logger
+from src.config.config import CHUNKS_PATH
 
 HEADERS = {"User-Agent": "LoreBot/1.0 (educational RAG project)"}
 logger = get_logger(__name__)
@@ -79,7 +80,7 @@ def chunk_text(text: str, title: str, wiki: str, chunk_size: int = 500, overlap:
         start += chunk_size - overlap
     return chunks
 
-def scrape_and_save(wiki: str, pages: list[str], output_dir: str = 'data/chunks'):
+def scrape_and_save(wiki: str, pages: list[str], output_dir: str = CHUNKS_PATH):
     Path(output_dir).mkdir(parents=True, exist_ok=True)
     all_chunks = []
 
@@ -103,7 +104,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Scrape Fandom wiki pages for RAG")
     parser.add_argument("--wiki", required=True, help="Wiki subdomain e.g. 'onepiece', 'naruto'")
     parser.add_argument("--pages", nargs="+", required=True, help="Page titles to scrape")
-    parser.add_argument("--output", default="data/chunks", help="Output directory")
+    parser.add_argument("--output", default=CHUNKS_PATH, help="Output directory")
     args = parser.parse_args()
  
     logger.info(f"🔍 Scraping {args.wiki}.fandom.com...")
